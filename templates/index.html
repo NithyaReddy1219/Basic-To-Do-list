@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-do list</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/water.css">
+    
+    <style>
+        :root { --bg-color: #ffffff; --text-color: #2f3542; }
+        body { background-color: var(--bg-color) !important; color: var(--text-color) !important; transition: background-color 0.3s ease; }
+        table tbody tr:nth-child(even) { background: transparent !important; }
+        tr, td, th { background-color: var(--bg-color) !important; color: var(--text-color) !important; }
+
+        /* Star Bank */
+        .star-bank { text-align: right; margin-top: -10px; margin-bottom: 20px; }
+        .star-badge { font-size: 1.2rem; background: rgba(255, 215, 0, 0.15); padding: 8px 16px; border-radius: 50px; border: 2px solid #ffd700; display: inline-block; font-weight: bold; }
+
+        /* Dashboard */
+        .dashboard { display: flex; justify-content: space-around; background: rgba(150, 150, 150, 0.1); padding: 15px; border-radius: 8px; text-align: center; border: 1px solid rgba(150, 150, 150, 0.2); }
+        .stat-card h3 { margin: 0; font-size: 1.5rem; }
+        .stat-card p { margin: 0; font-size: 0.7rem; font-weight: bold; opacity: 0.7; }
+        .progress-container { width: 100%; background-color: rgba(150,150,150,0.2); border-radius: 10px; margin: 10px 0 25px 0; height: 8px; overflow: hidden; }
+        .progress-bar { height: 100%; background-color: #2ecc71; transition: width 0.6s ease-in-out; }
+
+        /* Navigation & Tabs */
+        nav { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 10px; cursor: pointer; border: 1px solid rgba(150,150,150,0.3); }
+        #display { font-size: 5rem; font-weight: bold; margin: 10px 0; font-family: monospace; }
+        .palette-container { margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .color-btn { width: 25px; height: 25px; min-width: 25px; border-radius: 50% !important; cursor: pointer; border: 3px solid transparent; padding: 0; flex-shrink: 0; }
+        
+        /* Badges */
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.75em; font-weight: bold; color: white !important; }
+        .badge-progress { background-color: #ffa500; }
+        .badge-done { background-color: #2ecc71; }
+        .completed-text { text-decoration: line-through; opacity: 0.5; }
+
+        /* Mascot */
+        #mascot { position: fixed; bottom: 30px; right: 30px; font-size: 50px; z-index: 1000; transition: transform 0.3s ease; }
+        .bounce { animation: bounce 2s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+    </style>
+</head>
+<body>
+
+    <div id="mascot">😴</div>
+
+    <header>
+        <h1 style="margin-bottom: 5px;">✅ To-do list</h1>
+        <div class="star-bank"><div class="star-badge">⭐ <span>{{ total_stars }}</span> Stars</div></div>
+        
+        <div class="dashboard">
+            <div class="stat-card"><h3>{{ total }}</h3><p>Total</p></div>
+            <div class="stat-card"><h3 style="color: #ffa500;">{{ progress }}</h3><p>Doing</p></div>
+            <div class="stat-card"><h3 style="color: #2ecc71;">{{ done }}</h3><p>Done</p></div>
+            <div class="stat-card"><h3>{{ percent }}%</h3><p>Success</p></div>
+        </div>
+        <div class="progress-container"><div class="progress-bar" style="width: {{ percent }}%;"></div></div>
+
+        <div class="palette-container">
+            <strong>Theme:</strong>
+            <button class="color-btn" id="btn-1" style="background-color: #ffffff; border: 1px solid #ccc;" onclick="changeTheme('#ffffff', '#2f3542', 'btn-1')"></button>
+            <button class="color-btn" id="btn-2" style="background-color: #2f3542;" onclick="changeTheme('#2f3542', '#ffffff', 'btn-2')"></button>
+            <button class="color-btn" id="btn-3" style="background-color: #74b9ff;" onclick="changeTheme('#74b9ff', '#2d3436', 'btn-3')"></button>
+            <button class="color-btn" id="btn-4" style="background-color: #fab1a0;" onclick="changeTheme('#fab1a0', '#2d3436', 'btn-4')"></button>
+        </div>
+
+        <nav>
+            <button class="tab-btn" onclick="showTab('task-tab')">Tasks</button>
+            <button class="tab-btn" onclick="showTab('timer-tab')">Focus Timer</button>
+        </nav>
+    </header>
+
+    <main>
+        <div id="task-tab">
+            <form action="/" method="POST"><input type="text" name="content" placeholder="Next task..." required><button type="submit">Add</button></form>
+            <hr>
+            <table>
+                <thead><tr><th>#</th><th>Task</th><th>Status</th><th style="text-align: right;">Action</th></tr></thead>
+                <tbody>
+                    {% for task in tasks %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td class="{{ 'completed-text' if task.completed == 2 }}">{{ task.content }}</td>
+                        <td>
+                            {% if task.completed == 1 %}<span class="badge badge-progress">Doing</span>
+                            {% elif task.completed == 2 %}<span class="badge badge-done">Done (+5⭐)</span>
+                            {% else %}<span style="opacity: 0.6;">To Do</span>{% endif %}
+                        </td>
+                        <td>
+                            <form action="/update/{{ task.id }}" method="POST" style="display: flex; gap: 5px; justify-content: flex-end;">
+                                <select name="action" style="width: auto; padding: 2px;">
+                                    <option value="none" selected disabled>...</option>
+                                    <option value="incomplete">To Do</option>
+                                    <option value="in_progress">Doing</option>
+                                    <option value="complete">Complete</option>
+                                    <option value="delete">Delete</option>
+                                </select>
+                                <button type="submit">Go</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div id="timer-tab" style="display: none; text-align: center;">
+            <div style="margin-bottom: 15px;"><label>Minutes: </label><input type="number" id="minutes-input" value="25" min="1" max="120" style="width: 80px; display: inline-block;" onchange="updateInitialDisplay()"></div>
+            <h2 id="display">25:00</h2>
+            <div style="display: flex; gap: 10px; justify-content: center;"><button onclick="startTimer()" id="startBtn">Start</button><button onclick="resetTimer()">Reset</button></div>
+        </div>
+    </main>
+
+    <script>
+        function showTab(tabId) {
+            document.getElementById('task-tab').style.display = (tabId === 'task-tab') ? 'block' : 'none';
+            document.getElementById('timer-tab').style.display = (tabId === 'timer-tab') ? 'block' : 'none';
+        }
+
+        function updateMascot() {
+            const mascot = document.getElementById('mascot');
+            const percent = {{ percent }};
+            if (percent >= 80) { mascot.innerHTML = '👑'; mascot.classList.add('bounce'); }
+            else if (percent >= 50) { mascot.innerHTML = '😎'; mascot.classList.remove('bounce'); }
+            else if (percent > 0) { mascot.innerHTML = '💪'; mascot.classList.remove('bounce'); }
+            else { mascot.innerHTML = '😴'; mascot.classList.remove('bounce'); }
+        }
+
+        let timer, timeLeft, isRunning = false;
+        function updateDisplay() {
+            let m = Math.floor(timeLeft / 60), s = timeLeft % 60;
+            document.getElementById('display').innerHTML = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+        function updateInitialDisplay() { if (!isRunning) { timeLeft = document.getElementById('minutes-input').value * 60; updateDisplay(); } }
+        function startTimer() {
+            const btn = document.getElementById('startBtn');
+            if (!isRunning) {
+                if (timeLeft === undefined) timeLeft = document.getElementById('minutes-input').value * 60;
+                btn.innerText = "Pause"; isRunning = true;
+                timer = setInterval(() => { if (timeLeft > 0) { timeLeft--; updateDisplay(); } else { clearInterval(timer); alert("Done!"); resetTimer(); } }, 1000);
+            } else { btn.innerText = "Start"; isRunning = false; clearInterval(timer); }
+        }
+        function resetTimer() { clearInterval(timer); isRunning = false; updateInitialDisplay(); document.getElementById('startBtn').innerText = "Start"; }
+
+        function changeTheme(bgColor, textColor, btnId) {
+            document.documentElement.style.setProperty('--bg-color', bgColor);
+            document.documentElement.style.setProperty('--text-color', textColor);
+            const buttons = document.querySelectorAll('.color-btn');
+            buttons.forEach(btn => btn.style.borderColor = "transparent");
+            if(btnId) document.getElementById(btnId).style.borderColor = "#007bff";
+            localStorage.setItem('todo-bg', bgColor);
+            localStorage.setItem('todo-text', textColor);
+            localStorage.setItem('todo-btn', btnId);
+        }
+
+        window.onload = function() {
+            const savedBg = localStorage.getItem('todo-bg');
+            if (savedBg) changeTheme(savedBg, localStorage.getItem('todo-text'), localStorage.getItem('todo-btn'));
+            updateInitialDisplay();
+            updateMascot();
+        };
+    </script>
+</body>
+</html>
+    
